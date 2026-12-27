@@ -3,6 +3,7 @@ import { profileAboutSchema, profileMusicSchema, saveProfileDraftSchema, parseOr
 import { uploadNeedsOnboarding } from "../lib/blob-ownership.ts";
 import { PROFILE_GENRES } from "../lib/profile-constants.ts";
 import { ALL_GENRES, GENRE_FILTERS, listedGenre, matchesGenre } from "../lib/genres.ts";
+import { hashSeed, initials } from "../lib/artwork-seed.ts";
 import { GENERIC_ERROR, UserError, toActionResult, unwrapAction } from "../lib/user-error.ts";
 
 // Saving one profile section must not touch the links of another.
@@ -40,3 +41,11 @@ assert.ok(matchesGenre(ALL_GENRES, []));
 assert.equal(listedGenre("Trap", ALL_GENRES), "trap");
 assert.equal(listedGenre("", ALL_GENRES), ALL_GENRES);
 console.log("PASS Genre filters match profile genres");
+
+assert.equal(initials("sora"), "S");
+assert.equal(initials(" Lil  Nova Jr "), "LN");
+assert.equal(initials("ecco.wav"), "EW");
+assert.equal(initials(""), "");
+assert.equal(hashSeed("sora"), hashSeed("sora"));
+assert.notEqual(hashSeed("ada"), hashSeed("bo"));
+console.log("PASS Generated covers are stable per name");
