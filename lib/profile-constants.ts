@@ -51,8 +51,6 @@ export type PricingMode = (typeof PRICING_MODE_OPTIONS)[number]["value"];
 
 export const PROFILE_LANGUAGES = ["English", "Italian", "French", "Spanish"] as const;
 
-export const CURRENCIES = ["EUR", "USD", "GBP"] as const;
-
 export function featStatusLabel(status: string) {
   return FEAT_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status;
 }

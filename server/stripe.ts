@@ -30,6 +30,14 @@ export function platformFeeCents(amountCents: number) {
   return Math.floor((amountCents * PLATFORM_FEE_BPS) / 10000);
 }
 
+/**
+ * Accounts are created with the transfers capability only: they receive payouts
+ * and never charge cards, so charges_enabled is not the right signal.
+ */
+export function canReceivePayouts(account: Pick<Stripe.Account, "capabilities" | "payouts_enabled">) {
+  return account.capabilities?.transfers === "active" && Boolean(account.payouts_enabled);
+}
+
 export function appUrl() {
   return process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "http://localhost:3000";
 }

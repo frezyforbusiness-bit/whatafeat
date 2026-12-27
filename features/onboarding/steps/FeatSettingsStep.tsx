@@ -3,7 +3,6 @@
 import type { ProfileDraft } from "../ProfilePreview";
 import {
   COLLAB_TYPE_OPTIONS,
-  CURRENCIES,
   FEAT_STATUS_OPTIONS,
   PRICING_MODE_OPTIONS,
 } from "@/lib/profile-constants";
@@ -87,28 +86,18 @@ export function FeatSettingsStep({
           {showPrice && (
             <div className="form-grid">
               <label className="field">
-                amount
+                amount (€ EUR)
                 <input
                   type="number"
                   min={1}
                   value={Math.round(draft.priceCents / 100) || ""}
                   onChange={(e) =>
-                    onChange({ priceCents: Math.round(Number(e.target.value || 0) * 100) })
+                    onChange({
+                      priceCents: Math.round(Number(e.target.value || 0) * 100),
+                      currency: "EUR",
+                    })
                   }
                 />
-              </label>
-              <label className="field">
-                currency
-                <select
-                  value={draft.currency}
-                  onChange={(e) => onChange({ currency: e.target.value })}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
               </label>
             </div>
           )}

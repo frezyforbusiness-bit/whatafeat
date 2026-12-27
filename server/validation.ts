@@ -147,7 +147,7 @@ export const profileFeatSchema = z.object({
   collaborationTypes: z.array(z.enum(["paid", "swap", "free", "offers"])).optional(),
   pricingMode: z.enum(["fixed", "starting_from", "offer"]).optional(),
   price: euros.optional(),
-  currency: z.enum(["EUR", "USD", "GBP"]).optional(),
+  currency: z.literal("EUR", { message: "Prices are in euros." }).optional(),
 });
 
 export const profileAboutSchema = z.object({
@@ -177,7 +177,7 @@ export const saveProfileDraftSchema = z
     collaborationTypes: z.array(z.enum(["paid", "swap", "free", "offers"])).optional(),
     pricingMode: z.enum(["fixed", "starting_from", "offer"]).optional(),
     price: euros.optional(),
-    currency: z.enum(["EUR", "USD", "GBP"]).optional(),
+    currency: z.literal("EUR", { message: "Prices are in euros." }).optional(),
   })
   .strict();
 

@@ -37,15 +37,16 @@ Never use `npm run db:push` against Production. Only migrate from files in `driz
 ```sh
 npm run go-live -- migrate
 # or:
-npm run db:migrate           # applies 0000 → 0001 → 0002 → 0003 in order
+npm run db:migrate           # applies 0000 → … → 0004 in order
 ```
 
-Confirm in the Neon SQL editor that `__drizzle_migrations` lists **all four** tags:
+Confirm in the Neon SQL editor that `__drizzle_migrations` lists **all five** tags:
 
 - `0000_powerful_slyde`
 - `0001_keen_natasha_romanoff`
 - `0002_slimy_titania`
 - `0003_artist_profile_onboarding`
+- `0004_chargeback_status`
 
 Also confirm `collaborations.settlement_status`, `stripe_events.status`, and onboarding columns (`artist_types`, `feat_status`, …) exist.
 

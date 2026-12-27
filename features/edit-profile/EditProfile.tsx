@@ -137,7 +137,7 @@ export function EditProfile({ me, demo, userId, onDemoSave, accountPanel }: Prop
             collaborationTypes: draft.collaborationTypes,
             pricingMode: draft.pricingMode,
             price: draft.priceCents / 100,
-            currency: draft.currency,
+            currency: "EUR",
           },
         });
       }

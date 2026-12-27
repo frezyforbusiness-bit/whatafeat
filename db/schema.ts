@@ -49,6 +49,8 @@ export const settlementStatusEnum = pgEnum("settlement_status", [
   "refund_pending",
   "released",
   "refunded",
+  /** A card chargeback is open: the bank decides, so no transfer or refund. */
+  "disputed",
 ]);
 /** Webhook delivery lifecycle — existence of the id alone is not proof of success. */
 export const stripeEventStatusEnum = pgEnum("stripe_event_status", [

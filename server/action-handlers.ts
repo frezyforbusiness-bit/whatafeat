@@ -29,8 +29,8 @@ import type { Terms } from "@/domain/model";
 import { paymentsEnabled } from "@/lib/flags";
 import { UserError } from "@/lib/user-error";
 import { assertPaymentsReady } from "@/lib/payment-decisions";
+import { canCancelLate } from "@/lib/payment-rules";
 import { assertRateLimit } from "@/lib/rate-limit";
-import { captureException } from "@/lib/monitoring";
 import {
   assertDeliveryFile,
   assertDemoFile,
@@ -38,13 +38,12 @@ import {
   recordAsset,
 } from "@/server/blob";
 import {
+  approveContribution,
   createCheckoutSession,
-  enqueueRefund,
-  enqueueRelease,
   ensureConnectAccount,
   expireOpenCheckout,
-  refundCollaboration,
-  releaseEscrow,
+  queueSettlement,
+  settleCollaboration,
   syncConnectStatus,
 } from "@/server/payments";
 import { stripeConfigured } from "@/server/stripe";
@@ -970,34 +969,14 @@ export async function contributionActionServer(input: unknown) {
       return;
     }
 
-    await tx.update(contributions).set({ status: "Approved" }).where(eq(contributions.id, t.id));
-    // Re-read under the row lock: this now sees any sibling approval committed
-    // by a concurrent request rather than a stale snapshot.
-    const all = await tx
-      .select()
-      .from(contributions)
-      .where(eq(contributions.collaborationId, c.id));
-    if (all.every((row) => row.status === "Approved")) {
-      await tx
-        .update(collaborations)
-        .set({ status: "Completed" })
-        .where(eq(collaborations.id, c.id));
-      completed = true;
-    }
+    completed = await approveContribution(tx, c.id, t.id);
   });
 
-  // Escrow is released after the transaction commits: a Stripe outage must not
-  // roll back an approval the recipient already made. The outbox survives that
-  // outage so a reconcile pass can finish the transfer later.
+  // Money moves after the commit: a Stripe outage must not roll back an approval
+  // the recipient already made. The payout is queued in that same transaction, so
+  // the reconcile pass finishes it if this attempt fails.
   if (completed && stripeConfigured()) {
-    await enqueueRelease(data.collaborationId);
-    try {
-      await releaseEscrow(data.collaborationId);
-    } catch (error) {
-      await captureException(error, {
-        tags: { area: "release_deferred", collaborationId: data.collaborationId },
-      });
-    }
+    await settleCollaboration(data.collaborationId).catch(() => {});
   }
 
   revalidateApp();
@@ -1009,7 +988,6 @@ export async function cancelCollaborationAction(collaborationId: string) {
 
   let cancelled = false;
   let wasAwaitingPayment = false;
-  let needsRefund = false;
   await db.transaction(async (tx) => {
     await lockRow(tx, "collaborations", collaborationId);
     const [c] = await tx
@@ -1036,16 +1014,20 @@ export async function cancelCollaborationAction(collaborationId: string) {
       wasAwaitingPayment = true;
       await tx.update(collaborations).set({ status: "Cancelled" }).where(eq(collaborations.id, c.id));
       cancelled = true;
-      // Late webhook may still arrive; if money was already recorded, refund.
-      if (c.paidAt && !c.refundedAt) needsRefund = true;
     } else if (c.status === "Active") {
-      if (c.cancelByArtistId && c.cancelByArtistId !== profile.id) {
+      // The other side agrees, or paid work never arrived and the payer leaves.
+      const agreed = !!c.cancelByArtistId && c.cancelByArtistId !== profile.id;
+      const work = await tx
+        .select({ status: contributions.status, deadline: contributions.deadlineAt })
+        .from(contributions)
+        .where(eq(contributions.collaborationId, c.id));
+      const late = !!c.paidAt && c.payerArtistId === profile.id && canCancelLate(work);
+      if (agreed || late) {
         await tx
           .update(collaborations)
           .set({ status: "Cancelled" })
           .where(eq(collaborations.id, c.id));
         cancelled = true;
-        if (c.paidAt && !c.refundedAt) needsRefund = true;
       } else {
         await tx
           .update(collaborations)
@@ -1055,6 +1037,7 @@ export async function cancelCollaborationAction(collaborationId: string) {
     } else {
       throw new UserError("This work cannot be cancelled.");
     }
+    if (cancelled) await queueSettlement(tx, c.id, "refund");
   });
 
   if (wasAwaitingPayment && stripeConfigured()) {
@@ -1065,17 +1048,9 @@ export async function cancelCollaborationAction(collaborationId: string) {
     }
   }
 
-  // Refund escrow once the cancellation is agreed and committed. Failures leave
-  // refund_pending for the reconcile outbox.
-  if (cancelled && needsRefund && stripeConfigured()) {
-    await enqueueRefund(collaborationId);
-    try {
-      await refundCollaboration(collaborationId);
-    } catch (error) {
-      await captureException(error, {
-        tags: { area: "refund_deferred", collaborationId },
-      });
-    }
+  // Queued with the cancellation above; a failure here is retried by reconcile.
+  if (cancelled && stripeConfigured()) {
+    await settleCollaboration(collaborationId).catch(() => {});
   }
 
   revalidateApp();

@@ -87,7 +87,7 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
       collaborationTypes: draft.collaborationTypes,
       pricingMode: draft.pricingMode,
       price: draft.priceCents / 100,
-      currency: draft.currency as "EUR" | "USD" | "GBP",
+      currency: "EUR" as const,
     }),
     [draft],
   );

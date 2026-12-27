@@ -31,6 +31,18 @@ export function decideIncomingPayment(
   return "record_and_refund";
 }
 
+/**
+ * Which way held money should move, derived from the collaboration itself so a
+ * crash between "approved" and "queued" cannot lose a payout.
+ */
+export function settlementAction(c: CollabPaymentSnapshot): "release" | "refund" | null {
+  if (!c.paidAt || c.refundedAt) return null;
+  if (["released", "refunded", "disputed"].includes(c.settlementStatus)) return null;
+  if (c.status === "Completed") return "release";
+  if (c.status === "Cancelled") return "refund";
+  return null;
+}
+
 export type StripeEventSnapshot = {
   status: string;
   leaseUntil: Date | string | null;
