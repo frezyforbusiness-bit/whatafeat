@@ -1,3 +1,4 @@
+import { UserError } from "@/lib/user-error";
 import { put, del, get } from "@vercel/blob";
 import { getDb } from "@/db";
 import { assets } from "@/db/schema";
@@ -24,17 +25,17 @@ export const DELIVERY_CONTENT_TYPES = [
 ];
 
 export function assertDemoFile(type: string, size: number) {
-  if (size > DEMO_MAX_BYTES) throw new Error("Demo must be 100 MB or smaller.");
-  if (!PUBLIC_AUDIO.includes(type)) throw new Error("Choose an MP3 or WAV demo.");
+  if (size > DEMO_MAX_BYTES) throw new UserError("Demo must be 100 MB or smaller.");
+  if (!PUBLIC_AUDIO.includes(type)) throw new UserError("Choose an MP3 or WAV demo.");
 }
 
 export function assertDeliveryFile(name: string, type: string, size: number) {
-  if (size > DELIVERY_MAX_BYTES) throw new Error("Each delivery file must be 500 MB or smaller.");
+  if (size > DELIVERY_MAX_BYTES) throw new UserError("Each delivery file must be 500 MB or smaller.");
   const ok =
     type.startsWith("audio/") ||
     ["application/zip", "application/x-zip-compressed"].includes(type) ||
     name.toLowerCase().endsWith(".zip");
-  if (!ok) throw new Error("Choose audio or ZIP files.");
+  if (!ok) throw new UserError("Choose audio or ZIP files.");
 }
 
 export async function uploadPublicDemo(userId: string, file: File) {
@@ -43,8 +44,8 @@ export async function uploadPublicDemo(userId: string, file: File) {
 }
 
 export async function uploadArtwork(userId: string, file: File) {
-  if (file.size > ARTWORK_MAX_BYTES) throw new Error("Artwork must be 10 MB or smaller.");
-  if (!PUBLIC_IMAGE.includes(file.type)) throw new Error("Choose a JPEG, PNG or WebP image.");
+  if (file.size > ARTWORK_MAX_BYTES) throw new UserError("Artwork must be 10 MB or smaller.");
+  if (!PUBLIC_IMAGE.includes(file.type)) throw new UserError("Choose a JPEG, PNG or WebP image.");
   return saveAsset(userId, file, "public", `artwork/${userId}`);
 }
 
@@ -121,7 +122,7 @@ export async function readPrivateAsset(pathname: string) {
 export async function deleteAsset(assetId: string, userId: string) {
   const db = getDb();
   const [row] = await db.select().from(assets).where(eq(assets.id, assetId)).limit(1);
-  if (!row || row.ownerUserId !== userId) throw new Error("Asset not found.");
+  if (!row || row.ownerUserId !== userId) throw new UserError("Asset not found.");
   await del(row.blobUrl, { token: token() });
   await db.delete(assets).where(eq(assets.id, assetId));
 }

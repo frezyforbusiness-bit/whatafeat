@@ -1,3 +1,4 @@
+import { UserError } from "./user-error.ts";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -56,7 +57,7 @@ export async function assertRateLimit(bucket: Bucket, key: string) {
   if (!l) return;
   const result = await l.limit(key);
   if (!result.success) {
-    throw new Error("Too many requests. Slow down and try again.");
+    throw new UserError("Too many requests. Slow down and try again.");
   }
 }
 

@@ -7,13 +7,14 @@ import { captureException } from "@/lib/monitoring";
 import {
   drainSettlementQueue,
   markCollaborationPaid,
+  recordChargeback,
 } from "@/server/payments";
 import {
   claimStripeEvent,
   completeStripeEvent,
   failStripeEvent,
 } from "@/server/stripe-events";
-import { getStripe } from "@/server/stripe";
+import { canReceivePayouts, getStripe } from "@/server/stripe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,7 +92,7 @@ async function handle(event: Stripe.Event) {
 
     case "account.updated": {
       const account = event.data.object as Stripe.Account;
-      const enabled = Boolean(account.charges_enabled && account.payouts_enabled);
+      const enabled = canReceivePayouts(account);
       const db = getDb();
       await db
         .update(artistProfiles)
@@ -99,6 +100,11 @@ async function handle(event: Stripe.Event) {
         .where(eq(artistProfiles.stripeAccountId, account.id));
       return;
     }
+
+    case "charge.dispute.created":
+    case "charge.dispute.closed":
+      await recordChargeback(event.data.object as Stripe.Dispute);
+      return;
 
     default:
       return;

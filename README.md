@@ -50,7 +50,17 @@ holds funds until the work is approved:
    cancelled collab are recorded and refunded — never dropped.
 
 Webhook claims use a lease (`stripe_events.status`). Vercel cron hits
-`/api/stripe/reconcile` every 15 minutes (Authorization: `Bearer $CRON_SECRET`).
+`/api/stripe/reconcile` once a day (Authorization: `Bearer $CRON_SECRET`; the
+endpoint is closed without it). Each settled webhook also drains the queue. A
+shorter interval in `vercel.json` needs a Vercel plan that allows it.
+
+Rules for paid work ([`lib/payment-rules.ts`](lib/payment-rules.ts)):
+
+- a delivery unanswered for 7 days is accepted by the daily run;
+- if nothing was delivered 3 days after the deadline, the payer can cancel alone;
+- a cancellation request pauses automatic acceptance; if the artists cannot
+  agree, an operator decides (see [docs/PAID_LIVE_RUNBOOK.md](docs/PAID_LIVE_RUNBOOK.md));
+- a card chargeback freezes held money until the bank decides.
 
 ```bash
 stripe listen --forward-to localhost:3000/api/stripe/webhook
@@ -72,7 +82,7 @@ npm run dev                  # http://localhost:3000
 2. Google OAuth (redirect `http://localhost:3000/api/auth/callback/google`)
 3. Vercel Blob → `BLOB_READ_WRITE_TOKEN`
 4. Fill `.env.local` (`NEXT_PUBLIC_DEMO=0`, auth, blob, app URL)
-5. `npm run db:migrate`   # through 0003_artist_profile_onboarding
+5. `npm run db:migrate`   # through 0004_chargeback_status
 6. `node scripts/check-prod-env.mjs`
 7. `npm run dev` → Google sign-in → onboarding → upload profile demo → Trade flow
 

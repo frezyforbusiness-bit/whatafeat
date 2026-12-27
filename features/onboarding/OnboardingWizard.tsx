@@ -10,7 +10,7 @@ import {
   finalizeOnboarding,
   recordProfileAvatar,
   saveProfileDraft,
-} from "@/server/actions";
+} from "@/features/actions";
 import { uploadAvatar } from "@/features/uploads";
 import { artistToDraft, type ProfileDraft } from "./ProfilePreview";
 import { BasicStep } from "./steps/BasicStep";
@@ -87,7 +87,7 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
       collaborationTypes: draft.collaborationTypes,
       pricingMode: draft.pricingMode,
       price: draft.priceCents / 100,
-      currency: draft.currency as "EUR" | "USD" | "GBP",
+      currency: "EUR" as const,
     }),
     [draft],
   );
@@ -121,6 +121,11 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
     }
   }
 
+  function goTo(next: number) {
+    setStep(next);
+    window.scrollTo(0, 0);
+  }
+
   function validateStep(): string | null {
     if (step === 0) {
       if (!draft.name.trim()) return "add your artist name.";
@@ -131,18 +136,16 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
     return null;
   }
 
-  async function goNext(skip = false) {
-    if (!skip) {
-      const err = validateStep();
-      if (err) {
-        toast.error(err);
-        return;
-      }
+  async function goNext() {
+    const err = validateStep();
+    if (err) {
+      toast.error(err);
+      return;
     }
     setBusy(true);
     try {
       await persistDraft();
-      if (step < STEPS.length - 1) setStep((s) => s + 1);
+      if (step < STEPS.length - 1) goTo(step + 1);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -154,7 +157,7 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
     const err = validateStep();
     if (!draft.name.trim() || !draft.slug.trim() || !draft.artistTypes.length) {
       toast.error(err || "name, username and artist type are required.");
-      setStep(0);
+      goTo(0);
       return;
     }
     setBusy(true);
@@ -184,7 +187,7 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
         <div className="page-heading">
           <div>
             <h1>you&apos;re in.</h1>
-            <p>your page is live. go find a feat.</p>
+            <p>your page is live. now find someone to make music with.</p>
           </div>
         </div>
         <div className="intro-actions">
@@ -203,12 +206,9 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
 
   return (
     <div className="onboarding-wizard">
-      <div className="onboard-progress" aria-label="progress">
-        {STEPS.map((s, i) => (
-          <span key={s} className={i === step ? "active" : i < step ? "done" : ""}>
-            {i + 1}
-          </span>
-        ))}
+      <div className="onboard-progress">
+        <span>step {step + 1} of {STEPS.length}</span>
+        <progress value={step + 1} max={STEPS.length} aria-label="progress" />
       </div>
       {step === 0 && (
         <BasicStep
@@ -227,36 +227,27 @@ export function OnboardingWizard({ me, demo, account, userId, onDemoSave, onComp
 
       <div className="onboard-nav">
         {step > 0 && (
-          <button type="button" className="btn" disabled={busy} onClick={() => setStep((s) => s - 1)}>
+          <button type="button" className="btn" disabled={busy} onClick={() => goTo(step - 1)}>
             back
           </button>
         )}
-        {optional && (
-          <button type="button" className="text-btn" disabled={busy} onClick={() => goNext(true)}>
-            skip
-          </button>
-        )}
         {step < 5 ? (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => goNext(false)}>
-            continue
+          <button type="button" className="btn primary" disabled={busy || uploading} onClick={goNext}>
+            {optional ? "next" : "continue"}
           </button>
         ) : (
-          <>
-            <button type="button" className="btn" disabled={busy} onClick={() => setStep(0)}>
-              edit it
-            </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={finish}>
-              looks good
-            </button>
-          </>
+          <button type="button" className="btn primary" disabled={busy} onClick={finish}>
+            publish my page
+          </button>
         )}
       </div>
+      {optional ? <p className="fine">not sure? tap next, you can change this later.</p> : null}
       {!account && !demo ? (
         <p className="fine">sign in to save your page.</p>
       ) : null}
       {step === 5 ? null : (
         <button type="button" className="text-btn" onClick={() => router.push("/")}>
-          dig in first
+          do this later
         </button>
       )}
     </div>

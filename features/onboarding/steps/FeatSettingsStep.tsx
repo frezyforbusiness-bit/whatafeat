@@ -3,7 +3,6 @@
 import type { ProfileDraft } from "../ProfilePreview";
 import {
   COLLAB_TYPE_OPTIONS,
-  CURRENCIES,
   FEAT_STATUS_OPTIONS,
   PRICING_MODE_OPTIONS,
 } from "@/lib/profile-constants";
@@ -32,11 +31,11 @@ export function FeatSettingsStep({
       <div className="page-heading">
         <div>
           <h1>how do you wanna work?</h1>
-          <p>feat settings — keep it honest.</p>
+          <p>this decides how people can ask you.</p>
         </div>
       </div>
       <div className="field">
-        <span>feat status</span>
+        <span>are you open to feats?</span>
         <div className="chip-row">
           {FEAT_STATUS_OPTIONS.map((o) => (
             <button
@@ -52,7 +51,7 @@ export function FeatSettingsStep({
       </div>
       {draft.featStatus !== "closed" && (
         <div className="field">
-          <span>collab type</span>
+          <span>what kind?</span>
           <div className="chip-row">
             {COLLAB_TYPE_OPTIONS.map((o) => (
               <button
@@ -70,7 +69,7 @@ export function FeatSettingsStep({
       {paid && draft.featStatus !== "closed" && (
         <>
           <div className="field">
-            <span>pricing</span>
+            <span>your price</span>
             <div className="chip-row">
               {PRICING_MODE_OPTIONS.map((o) => (
                 <button
@@ -87,28 +86,18 @@ export function FeatSettingsStep({
           {showPrice && (
             <div className="form-grid">
               <label className="field">
-                amount
+                amount (€ EUR)
                 <input
                   type="number"
                   min={1}
                   value={Math.round(draft.priceCents / 100) || ""}
                   onChange={(e) =>
-                    onChange({ priceCents: Math.round(Number(e.target.value || 0) * 100) })
+                    onChange({
+                      priceCents: Math.round(Number(e.target.value || 0) * 100),
+                      currency: "EUR",
+                    })
                   }
                 />
-              </label>
-              <label className="field">
-                currency
-                <select
-                  value={draft.currency}
-                  onChange={(e) => onChange({ currency: e.target.value })}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
               </label>
             </div>
           )}

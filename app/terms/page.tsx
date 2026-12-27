@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AUTO_ACCEPT_DAYS, LATE_CANCEL_GRACE_DAYS } from "@/lib/payment-rules";
 
 export const metadata = {
   title: "Terms — Whatafeat",
@@ -40,6 +41,14 @@ export default function TermsPage() {
       <p>
         No harassment, spam, malware, scraping at scale, or attempts to bypass access
         controls. We may suspend accounts that break these rules.
+      </p>
+
+      <h2>Paid work timing</h2>
+      <p>
+        A paid delivery left unanswered for {AUTO_ACCEPT_DAYS} days counts as accepted. If
+        nothing is delivered within {LATE_CANCEL_GRACE_DAYS} days after the deadline, the
+        payer can cancel for a full refund. If the artists disagree, we decide whether the
+        held payment is released or refunded.
       </p>
 
       <h2>Disclaimer</h2>

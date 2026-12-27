@@ -1,6 +1,7 @@
 "use client";
 
 import type { ProfileDraft } from "../ProfilePreview";
+import { Artwork } from "@/features/artwork";
 import { ARTIST_TYPES } from "@/lib/profile-constants";
 
 export function BasicStep({
@@ -27,12 +28,13 @@ export function BasicStep({
     <div className="onboard-step">
       <div className="page-heading">
         <div>
-          <h1>let&apos;s build your page</h1>
+          <h1>who are you?</h1>
           <p>this is how artists will see you.</p>
         </div>
       </div>
       <label className="field">
         profile picture
+        <Artwork seed={draft.name} src={draft.avatarUrl} className="avatar-preview" />
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -42,7 +44,7 @@ export function BasicStep({
           }}
         />
         {uploading ? <span className="fine">uploading…</span> : null}
-        {draft.avatarUrl ? <span className="fine">photo set.</span> : null}
+        {!uploading && !draft.avatarUrl ? <span className="fine">artists with a photo get noticed more.</span> : null}
       </label>
       <label className="field">
         artist name *
@@ -69,7 +71,7 @@ export function BasicStep({
         {slugStatus ? <span className="fine">{slugStatus}</span> : null}
       </label>
       <label className="field">
-        location
+        city (optional)
         <input
           value={draft.location}
           onChange={(e) => onChange({ location: e.target.value })}
@@ -78,7 +80,7 @@ export function BasicStep({
         />
       </label>
       <div className="field">
-        <span>artist type *</span>
+        <span>what do you do? *</span>
         <div className="chip-row">
           {ARTIST_TYPES.map((t) => (
             <button
@@ -91,7 +93,7 @@ export function BasicStep({
             </button>
           ))}
         </div>
-        <p className="fine">pick as many as fit — rapper + producer is fine.</p>
+        <p className="fine">pick one or more.</p>
       </div>
     </div>
   );

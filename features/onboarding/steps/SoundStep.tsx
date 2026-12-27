@@ -38,7 +38,7 @@ export function SoundStep({
       <div className="page-heading">
         <div>
           <h1>what do you sound like?</h1>
-          <p>pick your lane — or a few.</p>
+          <p>tap everything that fits.</p>
         </div>
       </div>
       <div className="field">
@@ -66,7 +66,7 @@ export function SoundStep({
           <input
             value={custom}
             onChange={(e) => setCustom(e.target.value)}
-            placeholder="custom genre / tag"
+            placeholder="something else?"
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCustom())}
           />
           <button type="button" className="btn" onClick={addCustom}>
@@ -75,7 +75,7 @@ export function SoundStep({
         </div>
       </div>
       <div className="field">
-        <span>artists that inspire you</span>
+        <span>artists that inspire you (optional)</span>
         <div className="chip-row">
           {draft.influences.map((i) => (
             <button

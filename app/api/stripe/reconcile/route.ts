@@ -3,33 +3,41 @@ import { and, eq, gte, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { collaborations } from "@/db/schema";
 import { captureException } from "@/lib/monitoring";
-import { drainSettlementQueue } from "@/server/payments";
+import { operatorAuthorized } from "@/lib/operator-auth";
+import {
+  autoAcceptDeliveries,
+  drainSettlementQueue,
+  findStalledDisagreements,
+} from "@/server/payments";
 import { stripeConfigured } from "@/server/stripe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Cron / operator endpoint that retries pending escrow releases and refunds.
- * Vercel Cron sends Authorization: Bearer $CRON_SECRET when that env is set.
+ * Cron / operator endpoint: accepts deliveries left unanswered, retries pending
+ * escrow releases and refunds, and flags disagreements that need a person.
+ * Vercel Cron sends Authorization: Bearer $CRON_SECRET. Closed without it.
  */
 export async function POST(request: Request) {
+  if (!operatorAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   if (!stripeConfigured()) {
     return NextResponse.json({ error: "Not configured" }, { status: 503 });
   }
 
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = request.headers.get("authorization") ?? "";
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
   try {
+    const accepted = await autoAcceptDeliveries();
     const drained = await drainSettlementQueue(50);
     await alertNearCap();
-    return NextResponse.json({ drained });
+    const stalled = await findStalledDisagreements();
+    for (const collaborationId of stalled) {
+      await captureException(new Error("Paid collaboration needs an operator decision"), {
+        tags: { area: "disagreement", collaborationId },
+      });
+    }
+    return NextResponse.json({ accepted, drained, stalled });
   } catch (error) {
     await captureException(error, { tags: { area: "reconcile" } });
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });

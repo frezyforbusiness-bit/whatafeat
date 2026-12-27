@@ -1,3 +1,5 @@
+import { UserError } from "./user-error.ts";
+
 /** Pure helpers for payment + webhook decisions (unit-tested). */
 
 export type CollabPaymentSnapshot = {
@@ -27,6 +29,18 @@ export function decideIncomingPayment(
   }
   if (c.status === "Awaiting payment") return "activate";
   return "record_and_refund";
+}
+
+/**
+ * Which way held money should move, derived from the collaboration itself so a
+ * crash between "approved" and "queued" cannot lose a payout.
+ */
+export function settlementAction(c: CollabPaymentSnapshot): "release" | "refund" | null {
+  if (!c.paidAt || c.refundedAt) return null;
+  if (["released", "refunded", "disputed"].includes(c.settlementStatus)) return null;
+  if (c.status === "Completed") return "release";
+  if (c.status === "Cancelled") return "refund";
+  return null;
 }
 
 export type StripeEventSnapshot = {
@@ -60,9 +74,9 @@ export function assertPaymentsReady(opts: {
   stripeConfigured: boolean;
 }) {
   if (!opts.paymentsEnabled) {
-    throw new Error("Payments are not available yet. Trades work without payment.");
+    throw new UserError("Payments are not available yet. Trades work without payment.");
   }
   if (!opts.stripeConfigured) {
-    throw new Error("Payment provider is not configured.");
+    throw new UserError("Payment provider is not configured.");
   }
 }

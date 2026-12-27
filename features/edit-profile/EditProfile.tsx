@@ -7,7 +7,7 @@ import {
   updateProfileSection,
   recordProfileAvatar,
   checkSlugAvailable,
-} from "@/server/actions";
+} from "@/features/actions";
 import { uploadAvatar } from "@/features/uploads";
 import { artistToDraft, type ProfileDraft } from "@/features/onboarding/ProfilePreview";
 import { profileCompletion } from "@/features/onboarding/completion";
@@ -20,12 +20,11 @@ import { PROFILE_LANGUAGES } from "@/lib/profile-constants";
 import { DemoAudioField } from "./DemoAudioField";
 
 const SECTIONS = [
-  { id: "profile", label: "profile" },
+  { id: "profile", label: "basics" },
   { id: "about", label: "about" },
   { id: "sound", label: "sound" },
-  { id: "music", label: "music" },
-  { id: "feat", label: "feat settings" },
-  { id: "socials", label: "socials" },
+  { id: "music", label: "links" },
+  { id: "feat", label: "feats and price" },
 ] as const;
 
 type Section = (typeof SECTIONS)[number]["id"];
@@ -116,7 +115,7 @@ export function EditProfile({ me, demo, userId, onDemoSave, accountPanel }: Prop
             language: draft.language,
           },
         });
-      } else if (section === "music" || section === "socials") {
+      } else if (section === "music") {
         await updateProfileSection({
           section,
           data: {
@@ -137,7 +136,7 @@ export function EditProfile({ me, demo, userId, onDemoSave, accountPanel }: Prop
             collaborationTypes: draft.collaborationTypes,
             pricingMode: draft.pricingMode,
             price: draft.priceCents / 100,
-            currency: draft.currency,
+            currency: "EUR",
           },
         });
       }
@@ -153,7 +152,7 @@ export function EditProfile({ me, demo, userId, onDemoSave, accountPanel }: Prop
     <div className="edit-profile">
       <div className="page-heading">
         <div>
-          <h1>your page</h1>
+          <h1>edit my page</h1>
           <p>profile {completion.percentage}% complete</p>
         </div>
       </div>
@@ -208,8 +207,7 @@ export function EditProfile({ me, demo, userId, onDemoSave, accountPanel }: Prop
         )}
         {section === "music" && <MusicStep draft={draft} onChange={patch} />}
         {section === "feat" && <FeatSettingsStep draft={draft} onChange={patch} />}
-        {section === "socials" && <MusicStep draft={draft} onChange={patch} />}
-        <button type="button" className="btn primary" disabled={busy} onClick={save}>
+        <button type="button" className="btn primary full" disabled={busy || uploading} onClick={save}>
           save
         </button>
       </div>

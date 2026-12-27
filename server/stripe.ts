@@ -1,3 +1,4 @@
+import { UserError } from "../lib/user-error.ts";
 import Stripe from "stripe";
 
 let client: Stripe | null = null;
@@ -9,7 +10,7 @@ let client: Stripe | null = null;
 export function getStripe(): Stripe {
   if (client) return client;
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("Payments are not configured.");
+  if (!key) throw new UserError("Payments are not configured.");
   client = new Stripe(key, { apiVersion: "2026-08-26.dahlia" });
   return client;
 }
@@ -27,6 +28,14 @@ export const PLATFORM_FEE_BPS = Number(process.env.PLATFORM_FEE_BPS ?? 0);
 export function platformFeeCents(amountCents: number) {
   if (!PLATFORM_FEE_BPS) return 0;
   return Math.floor((amountCents * PLATFORM_FEE_BPS) / 10000);
+}
+
+/**
+ * Accounts are created with the transfers capability only: they receive payouts
+ * and never charge cards, so charges_enabled is not the right signal.
+ */
+export function canReceivePayouts(account: Pick<Stripe.Account, "capabilities" | "payouts_enabled">) {
+  return account.capabilities?.transfers === "active" && Boolean(account.payouts_enabled);
 }
 
 export function appUrl() {

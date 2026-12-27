@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { recordProfileDemo } from "@/server/actions";
+import { recordProfileDemo } from "@/features/actions";
 import { uploadDemo } from "@/features/uploads";
 
 type Props = {
@@ -38,7 +38,7 @@ export function DemoAudioField({ demo, userId, hasDemo, onDemoFlag }: Props) {
 
   return (
     <label className="field">
-      profile demo (MP3/WAV)
+      your demo (MP3 or WAV)
       <input
         type="file"
         accept=".mp3,.wav,audio/mpeg,audio/wav"
@@ -52,8 +52,8 @@ export function DemoAudioField({ demo, userId, hasDemo, onDemoFlag }: Props) {
         {uploading
           ? "uploading…"
           : hasDemo
-            ? "demo on file. needed to publish offers and open verses."
-            : "upload an original demo before publishing offers or applying."}
+            ? "demo added. pick another file to replace it."
+            : "people hear this on your page. you need it to apply or post a track."}
       </span>
     </label>
   );
