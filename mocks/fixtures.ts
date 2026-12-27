@@ -1,5 +1,4 @@
 import {Store,Artist,Terms,Proposal,transitionProposal} from '@/domain/model';
-export const genres=['All sounds','Alternative R&B','Pluggnb','Trap','Rage','Rap'];
 
 function enrich(partial: Omit<Artist,'artistTypes'|'genres'|'influences'|'featStatus'|'collaborationTypes'|'pricingMode'|'currency'> & Partial<Artist>): Artist {
   const genresList = partial.genres?.length ? partial.genres : [partial.genre.toLowerCase()];

@@ -10,6 +10,7 @@ import {
   DELIVERY_MAX_BYTES,
   DEMO_MAX_BYTES,
 } from "@/server/blob";
+import { uploadNeedsOnboarding } from "@/lib/blob-ownership";
 import { assertRateLimit, clientIp } from "@/lib/rate-limit";
 
 const DEMO_CONTENT_TYPES = ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/mp3"];
@@ -24,8 +25,8 @@ type UploadKind = "demo" | "delivery" | "artwork";
  * The token is scoped: it fixes the destination prefix to the caller's own
  * namespace and constrains content type and maximum size per upload kind.
  *
- * Artwork uploads are allowed before onboarding is complete. Demo/delivery
- * still require a finished profile.
+ * Artwork and demo uploads are allowed during onboarding. Deliveries require a
+ * finished profile.
  */
 export async function POST(request: Request) {
   try {
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
         if (!profile) throw new Error("Artist profile missing.");
 
         const kind = parseKind(clientPayload);
-        if (kind !== "artwork" && !profile.onboardingComplete) {
+        if (uploadNeedsOnboarding(kind) && !profile.onboardingComplete) {
           throw new Error("Complete your profile first.");
         }
 

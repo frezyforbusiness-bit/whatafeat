@@ -1,3 +1,4 @@
+import { UserError } from "../lib/user-error.ts";
 import Stripe from "stripe";
 
 let client: Stripe | null = null;
@@ -9,7 +10,7 @@ let client: Stripe | null = null;
 export function getStripe(): Stripe {
   if (client) return client;
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("Payments are not configured.");
+  if (!key) throw new UserError("Payments are not configured.");
   client = new Stripe(key, { apiVersion: "2026-08-26.dahlia" });
   return client;
 }

@@ -1,3 +1,4 @@
+import { UserError } from "../lib/user-error.ts";
 import { z } from "zod";
 
 /**
@@ -102,9 +103,8 @@ const slugSchema = z
   .transform((v) => v.toLowerCase())
   .refine((v) => /^[a-z0-9-]+$/.test(v), "use lowercase letters, numbers and hyphens.");
 
+/** Empty string clears the link; a missing key must stay missing so partial saves keep it. */
 const optionalUrl = trimmed(500)
-  .optional()
-  .transform((v) => v ?? "")
   .refine((v) => {
     if (!v) return true;
     try {
@@ -114,7 +114,8 @@ const optionalUrl = trimmed(500)
     } catch {
       return false;
     }
-  }, "enter a valid link.");
+  }, "enter a valid link.")
+  .optional();
 
 const stringList = z.array(z.string().trim().min(1).max(60)).max(20).optional();
 
@@ -250,7 +251,7 @@ export const proposalActionSchema = z.enum(["Accepted", "Declined", "Withdrawn"]
 export function parseOrThrow<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
   const result = schema.safeParse(input);
   if (!result.success) {
-    throw new Error(result.error.issues[0]?.message ?? "Invalid input.");
+    throw new UserError(result.error.issues[0]?.message ?? "Invalid input.");
   }
   return result.data;
 }

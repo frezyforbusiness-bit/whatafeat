@@ -7,7 +7,7 @@ import {
   updateProfileSection,
   recordProfileAvatar,
   checkSlugAvailable,
-} from "@/server/actions";
+} from "@/features/actions";
 import { uploadAvatar } from "@/features/uploads";
 import { artistToDraft, type ProfileDraft } from "@/features/onboarding/ProfilePreview";
 import { profileCompletion } from "@/features/onboarding/completion";

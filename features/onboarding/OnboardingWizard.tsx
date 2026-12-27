@@ -10,7 +10,7 @@ import {
   finalizeOnboarding,
   recordProfileAvatar,
   saveProfileDraft,
-} from "@/server/actions";
+} from "@/features/actions";
 import { uploadAvatar } from "@/features/uploads";
 import { artistToDraft, type ProfileDraft } from "./ProfilePreview";
 import { BasicStep } from "./steps/BasicStep";

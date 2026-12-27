@@ -1,5 +1,6 @@
 // Server-only payment helpers. Imported by Server Actions and the Stripe
 // webhook; never reachable directly from the browser.
+import { UserError } from "@/lib/user-error";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
@@ -27,7 +28,7 @@ export async function ensureConnectAccount(profileId: string, email: string | nu
     .from(artistProfiles)
     .where(eq(artistProfiles.id, profileId))
     .limit(1);
-  if (!profile) throw new Error("Artist profile missing.");
+  if (!profile) throw new UserError("Artist profile missing.");
 
   let accountId = profile.stripeAccountId;
   if (!accountId) {
@@ -92,18 +93,18 @@ export async function createCheckoutSession(collaborationId: string, payerProfil
     .from(collaborations)
     .where(eq(collaborations.id, collaborationId))
     .limit(1);
-  if (!c) throw new Error("Collaboration not found.");
-  if (c.payerArtistId !== payerProfileId) throw new Error("Only the payer can pay.");
-  if (c.status !== "Awaiting payment") throw new Error("This collaboration is not awaiting payment.");
-  if (c.paidAt) throw new Error("This collaboration is already paid.");
+  if (!c) throw new UserError("Collaboration not found.");
+  if (c.payerArtistId !== payerProfileId) throw new UserError("Only the payer can pay.");
+  if (c.status !== "Awaiting payment") throw new UserError("This collaboration is not awaiting payment.");
+  if (c.paidAt) throw new UserError("This collaboration is already paid.");
 
   const agreement = c.agreement as Terms;
   const amount = c.amountCents || agreement.price;
-  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid amount.");
+  if (!Number.isInteger(amount) || amount <= 0) throw new UserError("Invalid amount.");
 
   const performer = await performerFor(c.id, c.payerArtistId);
   if (!performer.stripeAccountId || !performer.stripePayoutsEnabled) {
-    throw new Error(`${performer.name} has not finished payout setup yet.`);
+    throw new UserError(`${performer.name} has not finished payout setup yet.`);
   }
 
   const transferGroup = c.stripeTransferGroup ?? `collab_${c.id}`;
@@ -365,7 +366,7 @@ export async function refundCollaboration(collaborationId: string) {
     .where(eq(collaborations.id, collaborationId))
     .limit(1);
   if (!c) return;
-  if (c.stripeTransferId) throw new Error("This work was already paid out.");
+  if (c.stripeTransferId) throw new UserError("This work was already paid out.");
   if (c.refundedAt || c.settlementStatus === "refunded") return;
   if (!c.paidAt || !c.stripePaymentIntentId) return;
 
@@ -468,6 +469,6 @@ async function performerFor(collaborationId: string, payerArtistId: string) {
     .innerJoin(artistProfiles, eq(collaborationParticipants.artistId, artistProfiles.id))
     .where(eq(collaborationParticipants.collaborationId, collaborationId));
   const performer = rows.find((r) => r.id !== payerArtistId);
-  if (!performer) throw new Error("Performer not found.");
+  if (!performer) throw new UserError("Performer not found.");
   return performer;
 }

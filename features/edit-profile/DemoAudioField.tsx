@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { recordProfileDemo } from "@/server/actions";
+import { recordProfileDemo } from "@/features/actions";
 import { uploadDemo } from "@/features/uploads";
 
 type Props = {
