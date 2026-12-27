@@ -27,14 +27,14 @@ export const PROFILE_GENRES = [
 export const FEAT_STATUS_OPTIONS = [
   { value: "open", label: "open for feats" },
   { value: "selective", label: "selective" },
-  { value: "closed", label: "not taking feats rn" },
+  { value: "closed", label: "not right now" },
 ] as const;
 
 export type FeatStatus = (typeof FEAT_STATUS_OPTIONS)[number]["value"];
 
 export const COLLAB_TYPE_OPTIONS = [
   { value: "paid", label: "paid feats" },
-  { value: "swap", label: "feat swaps" },
+  { value: "swap", label: "trades" },
   { value: "free", label: "free collabs" },
   { value: "offers", label: "open to offers" },
 ] as const;
@@ -53,6 +53,10 @@ export const PROFILE_LANGUAGES = ["English", "Italian", "French", "Spanish"] as 
 
 export function featStatusLabel(status: string) {
   return FEAT_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status;
+}
+
+export function collabTypeLabel(type: string) {
+  return COLLAB_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
 }
 
 export function formatArtistTypes(types: string[] | undefined, limit?: number) {
@@ -82,17 +86,16 @@ export function formatFeatPrice(opts: {
     maximumFractionDigits: 2,
   }).format(opts.priceCents / 100);
   if (opts.pricingMode === "offer") return "make an offer";
-  if (opts.pricingMode === "starting_from") return `feat price starts at ${amount}`;
-  return `feat price ${amount}`;
+  if (opts.pricingMode === "starting_from") return `from ${amount}`;
+  return amount;
 }
 
 export function profileCta(opts: {
   featStatus: string;
   pricingMode: string;
   collaborationTypes: string[];
-}): "hide" | "make an offer" | "request a feat" | "hit them up" {
+}): "hide" | "make an offer" | "request a feat" {
   if (opts.featStatus === "closed") return "hide";
   if (opts.pricingMode === "offer") return "make an offer";
-  if (opts.collaborationTypes.includes("paid")) return "request a feat";
-  return "hit them up";
+  return "request a feat";
 }

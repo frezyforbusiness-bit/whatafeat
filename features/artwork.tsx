@@ -2,14 +2,18 @@ import { normalizeSeed, hashSeed, initials } from "@/lib/artwork-seed";
 
 /** background, pattern, ink */
 const PALETTES = [
-  ["#ff5c38", "#ffb09a", "#2a0a04"],
-  ["#4a67ff", "#aebcff", "#070d33"],
-  ["#f2c230", "#fff0b3", "#2b2000"],
-  ["#e8508a", "#ffbdd4", "#2e0515"],
-  ["#17b085", "#a5f0d6", "#02261b"],
-  ["#9159ff", "#d6c1ff", "#160433"],
-  ["#f2882b", "#ffd7ab", "#2e1500"],
-  ["#2fa9dc", "#b9e8fb", "#03212e"],
+  ["#d9482b", "#f7a48f", "#220803"],
+  ["#3f55c9", "#aab6f5", "#060a26"],
+  ["#d6a721", "#f7e2a0", "#231a00"],
+  ["#c43f74", "#f3adc8", "#26040f"],
+  ["#148a69", "#97dcc4", "#021c14"],
+  ["#7746cf", "#cbb4f5", "#120328"],
+  ["#5b6470", "#c3cad3", "#0c0f13"],
+  ["#2787b3", "#a9d9ee", "#031a25"],
+  ["#8c3b2e", "#e2a598", "#1c0603"],
+  ["#e8dcc6", "#b39f7c", "#2a2115"],
+  ["#2f6b3f", "#a3d1ae", "#04160a"],
+  ["#b6488f", "#ebb3d8", "#22041a"],
 ] as const;
 
 type Props = {
@@ -29,14 +33,14 @@ export function Artwork({ seed = "", kind = "artist", src, alt, className = "" }
   const name = normalizeSeed(seed);
   const hash = hashSeed(`${kind}:${name}`);
   const [bg, tone, ink] = name ? PALETTES[hash % PALETTES.length] : ["#2a2a2a", "#3a3a3a", "#8a8a8a"];
-  const shape = Math.floor(hash / 8);
+  const shape = Math.floor(hash / PALETTES.length);
 
   return (
     <div role="img" aria-label={label} className={`cover ${className}`}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true" style={{ display: "block" }}>
         <rect width="100" height="100" fill={bg} />
         {kind === "track" ? (
-          <Waveform hash={hash} tone={tone} ink={ink} />
+          <TrackArt hash={hash} shape={shape} tone={tone} ink={ink} />
         ) : (
           <>
             <Pattern shape={shape} tone={tone} />
@@ -68,6 +72,32 @@ function Pattern({ shape, tone }: { shape: number; tone: string }) {
       return <path d="M0 100 A50 50 0 0 1 100 100 Z M0 0 H50 A50 50 0 0 1 0 50 Z M100 0 V50 A50 50 0 0 1 50 0 Z" fill={tone} opacity=".5" />;
     default:
       return <circle cx="22" cy="80" r="52" fill={tone} opacity=".55" />;
+  }
+}
+
+function TrackArt({ hash, shape, tone, ink }: { hash: number; shape: number; tone: string; ink: string }) {
+  const heights = waveHeights(hash);
+  switch (shape % 4) {
+    case 0:
+      return <Waveform hash={hash} tone={tone} ink={ink} />;
+    case 1:
+      return (
+        <g fill="none" strokeWidth="2.6">
+          {heights.slice(0, 7).map((h, i) => <circle key={i} cx="50" cy="50" r={8 + i * 6} stroke={i % 2 ? tone : ink} strokeDasharray={`${h * 1.6} ${70 - h}`} strokeLinecap="round" />)}
+        </g>
+      );
+    case 2:
+      return (
+        <g fill="none" stroke={tone} strokeWidth="2.4">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => <path key={i} d={`M-5 ${20 + i * 10} Q25 ${20 + i * 10 - heights[i] / 2} 50 ${20 + i * 10} T105 ${20 + i * 10}`} stroke={i === hash % 7 ? ink : tone} />)}
+        </g>
+      );
+    default:
+      return (
+        <g>
+          {heights.slice(0, 9).flatMap((h, x) => Array.from({ length: Math.ceil(h / 8) }, (_, y) => <circle key={`${x}-${y}`} cx={14 + x * 9} cy={84 - y * 9} r="3.2" fill={y === Math.ceil(h / 8) - 1 ? ink : tone} />))}
+        </g>
+      );
   }
 }
 

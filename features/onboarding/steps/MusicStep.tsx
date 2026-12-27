@@ -30,7 +30,7 @@ export function MusicStep({
       <div className="page-heading">
         <div>
           <h1>let them hear you</h1>
-          <p>drop links. none of these are required.</p>
+          <p>paste the links you have. all optional.</p>
         </div>
       </div>
       {FIELDS.map(({ key, label }) => (
@@ -42,12 +42,13 @@ export function MusicStep({
             onBlur={(e) => {
               if (e.target.value) onPasteUrl(e.target.value);
             }}
-            placeholder={`${label} url`}
+            placeholder={`${label} link`}
+            inputMode="url"
           />
         </label>
       ))}
       <label className="field">
-        drop your best track
+        your best track
         <input
           value={draft.featuredTrackUrl}
           onChange={(e) => onChange({ featuredTrackUrl: e.target.value })}

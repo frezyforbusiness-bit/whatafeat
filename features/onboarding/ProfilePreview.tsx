@@ -1,7 +1,7 @@
 import type { Artist, FeatStatus, PricingMode } from "@/domain/model";
 import { Artwork } from "@/features/artwork";
 import {
-  featStatusLabel,
+  collabTypeLabel, featStatusLabel,
   formatArtistTypes,
   formatFeatPrice,
 } from "@/lib/profile-constants";
@@ -124,7 +124,7 @@ export function ProfilePreview({ draft }: { draft: ProfileDraft }) {
         <p>{featStatusLabel(draft.featStatus)}</p>
         <p className="fine">{pricing}</p>
         {draft.collaborationTypes.length > 0 && (
-          <p className="fine">{draft.collaborationTypes.join(" · ")}</p>
+          <p className="fine">{draft.collaborationTypes.map(collabTypeLabel).join(" · ")}</p>
         )}
       </div>
       {linkList(draft).length > 0 && (

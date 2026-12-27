@@ -3,6 +3,7 @@ import { profileAboutSchema, profileMusicSchema, saveProfileDraftSchema, parseOr
 import { uploadNeedsOnboarding } from "../lib/blob-ownership.ts";
 import { PROFILE_GENRES } from "../lib/profile-constants.ts";
 import { ALL_GENRES, GENRE_FILTERS, listedGenre, matchesGenre } from "../lib/genres.ts";
+import { featSteps, nextStep } from "../lib/next-step.ts";
 import { hashSeed, initials } from "../lib/artwork-seed.ts";
 import { GENERIC_ERROR, UserError, toActionResult, unwrapAction } from "../lib/user-error.ts";
 
@@ -49,3 +50,25 @@ assert.equal(initials(""), "");
 assert.equal(hashSeed("sora"), hashSeed("sora"));
 assert.notEqual(hashSeed("ada"), hashSeed("bo"));
 console.log("PASS Generated covers are stable per name");
+
+{
+  const names = { a: "Ada", b: "Bo" };
+  const feat = (over) => ({
+    participants: ["a", "b"], payer: "a", status: "Active", agreement: { mode: "Paid" },
+    contributions: [{ performer: "b", recipient: "a", status: "Pending" }], ...over,
+  });
+  const turn = (c, who) => nextStep(c, who, (id) => names[id]);
+  const unpaid = feat({ status: "Awaiting payment" });
+  assert.equal(turn(unpaid, "a").label, "pay to start");
+  assert.equal(turn(unpaid, "b").mine, false);
+  assert.equal(turn(feat(), "b").label, "send your verse");
+  assert.equal(turn(feat(), "a").label, "waiting for Bo");
+  const sent = feat({ contributions: [{ performer: "b", recipient: "a", status: "Delivered" }] });
+  assert.equal(turn(sent, "a").label, "listen and accept");
+  assert.equal(turn(sent, "b").mine, false);
+  assert.equal(turn(feat({ cancelBy: "a" }), "b").label, "answer the cancellation");
+  assert.equal(turn(feat({ status: "Completed" }), "a").mine, false);
+  assert.deepEqual(featSteps(unpaid).map((x) => x.done), [true, false, false, false]);
+  assert.equal(featSteps(feat({ agreement: { mode: "Trade" } })).length, 3);
+}
+console.log("PASS Every feat state tells each artist whose turn it is");
