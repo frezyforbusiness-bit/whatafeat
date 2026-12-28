@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 /**
  * Cron / operator endpoint: accepts deliveries left unanswered, retries pending
  * escrow releases and refunds, and flags disagreements that need a person.
- * Vercel Cron sends Authorization: Bearer $CRON_SECRET. Closed without it.
+ * The daily job sends Authorization: Bearer $CRON_SECRET. Closed without it.
  */
 export async function POST(request: Request) {
   if (!operatorAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET)) {

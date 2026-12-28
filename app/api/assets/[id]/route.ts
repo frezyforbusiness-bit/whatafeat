@@ -10,19 +10,21 @@ import {
   deliveryFiles,
   artistProfiles,
 } from "@/db/schema";
-import { readPrivateAsset } from "@/server/blob";
+import { signedFileUrl } from "@/server/storage";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const db = getDb();
   const [asset] = await db.select().from(assets).where(eq(assets.id, id)).limit(1);
   if (!asset) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   if (asset.visibility === "public") {
-    return NextResponse.redirect(asset.blobUrl);
+    // Cached for less time than the link lives, so a cached redirect always works.
+    return redirectTo(await signedFileUrl(asset.pathname, { seconds: 2 * 3600 }), "public, max-age=3600");
   }
 
   const session = await auth();
@@ -33,21 +35,26 @@ export async function GET(
   const authorised = await canRead(asset.ownerUserId, session.user.id, id);
   if (!authorised) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  // Private blobs are streamed through this route. We never expose the
-  // underlying blob URL, so access cannot outlive this authorisation check.
-  const file = await readPrivateAsset(asset.pathname);
-  if (!file) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  return new NextResponse(file.stream, {
-    headers: {
-      "Content-Type": asset.mime,
-      "Content-Length": String(asset.size),
-      "Cache-Control": "private, no-store",
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(
-        asset.pathname.split("/").pop() ?? "download",
-      )}"`,
-    },
+  // Long enough to play and seek through a verse, short enough not to be worth sharing.
+  const url = await signedFileUrl(asset.pathname, {
+    seconds: 15 * 60,
+    downloadAs: await deliveredName(id, asset.pathname),
   });
+  return redirectTo(url, "private, no-store");
+}
+
+function redirectTo(url: string, cacheControl: string) {
+  return new NextResponse(null, { status: 302, headers: { Location: url, "Cache-Control": cacheControl } });
+}
+
+/** The name the artist gave the file, not the one storage uses. */
+async function deliveredName(assetId: string, pathname: string) {
+  const [file] = await getDb()
+    .select({ name: deliveryFiles.name })
+    .from(deliveryFiles)
+    .where(eq(deliveryFiles.assetId, assetId))
+    .limit(1);
+  return file?.name ?? pathname.split("/").pop() ?? "download";
 }
 
 async function canRead(ownerUserId: string, viewerUserId: string, assetId: string) {

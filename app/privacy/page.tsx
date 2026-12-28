@@ -30,14 +30,13 @@ export default function PrivacyPage() {
 
       <h2>Storage</h2>
       <p>
-        Data lives on Neon (Postgres), Vercel Blob (files), Auth.js sessions, and Stripe
-        when payments are enabled. Private delivery files are not public Blob URLs.
+        Data lives on Railway (database and files), Auth.js sessions, and Stripe
+        when payments are enabled. Private delivery files are never public.
       </p>
 
       <h2>Sharing</h2>
       <p>
-        We do not sell your data. Processors: Google (sign-in), Vercel (hosting/storage),
-        Neon (database), Stripe (payments), and error monitoring if configured.
+        We do not sell your data. Processors: Google (sign-in), Railway (hosting, database and files), Stripe (payments), and error monitoring if configured.
       </p>
 
       <h2>Contact</h2>

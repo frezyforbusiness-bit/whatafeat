@@ -5,8 +5,6 @@
 import { z } from "zod";
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { head } from "@vercel/blob";
-import { blobToken } from "@/lib/blob-store";
 import { getDb } from "@/db";
 import {
   applications,
@@ -32,12 +30,8 @@ import { UserError } from "@/lib/user-error";
 import { assertPaymentsReady } from "@/lib/payment-decisions";
 import { canCancelLate } from "@/lib/payment-rules";
 import { assertRateLimit } from "@/lib/rate-limit";
-import {
-  assertDeliveryFile,
-  assertDemoFile,
-  assertOwnedBlobPath,
-  recordAsset,
-} from "@/server/blob";
+import { assertOwnedPath, assertUpload, type UploadKind } from "@/lib/upload-rules";
+import { headFile } from "@/server/storage";
 import {
   approveContribution,
   createCheckoutSession,
@@ -311,24 +305,37 @@ export async function checkSlugAvailable(slugInput: unknown) {
   return { available: clash.length === 0, reason: clash.length ? ("taken" as const) : ("ok" as const) };
 }
 
-export async function recordProfileAvatar(input: { pathname: string; url: string; name: string }) {
-  const { session, profile } = await requireArtist();
-  const meta = await head(input.url, { token: blobToken("public") });
-  assertOwnedBlobPath(meta, { userId: session.user.id, kind: "artwork" });
-  if ((meta.size ?? 0) > 10 * 1024 * 1024) throw new UserError("Artwork must be 10 MB or smaller.");
-  const mime = meta.contentType ?? "";
-  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
-    throw new UserError("Choose a JPEG, PNG or WebP image.");
-  }
+/**
+ * Ownership comes from the path and size/type from storage itself, never from
+ * what the browser says about the file.
+ */
+async function verifyUpload(userId: string, kind: UploadKind, file: { pathname: string; name: string }) {
+  assertOwnedPath(file.pathname, { userId, kind });
+  const { size, type } = await headFile(file.pathname);
+  assertUpload(kind, { name: file.pathname, type, size });
+  return { pathname: file.pathname, name: file.name, mime: type, size };
+}
 
-  const asset = await recordAsset({
-    userId: session.user.id,
-    blobUrl: meta.url ?? input.url,
-    pathname: meta.pathname ?? input.pathname,
-    mime,
-    size: meta.size ?? 0,
-    visibility: "public",
-  });
+/** Saves a finished public upload (photo or demo) as an asset. */
+async function recordUpload(userId: string, kind: "demo" | "artwork", input: { pathname: string; name: string }) {
+  const file = await verifyUpload(userId, kind, input);
+  const [asset] = await getDb()
+    .insert(assets)
+    .values({
+      ownerUserId: userId,
+      blobUrl: file.pathname,
+      pathname: file.pathname,
+      mime: file.mime,
+      size: file.size,
+      visibility: "public",
+    })
+    .returning();
+  return asset;
+}
+
+export async function recordProfileAvatar(input: { pathname: string; name: string }) {
+  const { session, profile } = await requireArtist();
+  const asset = await recordUpload(session.user.id, "artwork", input);
 
   const db = getDb();
   await db
@@ -340,27 +347,12 @@ export async function recordProfileAvatar(input: { pathname: string; url: string
 }
 
 /**
- * Records a profile demo that the browser already uploaded straight to Blob.
- *
- * Ownership and size/MIME come from Blob `head()`, never from a parallel client
- * pathname field — otherwise a caller who knows another object's URL could
- * register it under their own prefix.
+ * Records a profile demo that the browser already uploaded.
  */
-export async function recordProfileDemo(input: { pathname: string; url: string; name: string }) {
+export async function recordProfileDemo(input: { pathname: string; name: string }) {
   // Allow during onboarding (wizard music step) before finalizeOnboarding.
   const { session, profile } = await requireArtist();
-  const meta = await head(input.url, { token: blobToken("public") });
-  assertOwnedBlobPath(meta, { userId: session.user.id, kind: "demo" });
-  assertDemoFile(meta.contentType ?? "", meta.size);
-
-  const asset = await recordAsset({
-    userId: session.user.id,
-    blobUrl: meta.url ?? input.url,
-    pathname: meta.pathname,
-    mime: meta.contentType ?? "application/octet-stream",
-    size: meta.size,
-    visibility: "public",
-  });
+  const asset = await recordUpload(session.user.id, "demo", input);
 
   const db = getDb();
   await db.insert(audioSamples).values({
@@ -855,25 +847,12 @@ export async function contributionActionServer(input: unknown) {
   const { profile, session } = await requireOnboardedArtist();
   const db = getDb();
 
-  // Deliveries upload straight to Blob, so verify each file against authoritative
-  // metadata before we open the transaction. Ownership is the Blob pathname —
-  // never a parallel client field that could claim someone else's object.
-  const verified: { pathname: string; url: string; name: string; mime: string; size: number }[] = [];
+  // Deliveries are already in storage: verify each one before the transaction.
+  const verified: { pathname: string; name: string; mime: string; size: number }[] = [];
   if (data.action === "deliver") {
     const uploads = data.uploads ?? [];
     if (!uploads.length) throw new UserError("Attach at least one audio or ZIP file.");
-    for (const u of uploads) {
-      const meta = await head(u.url, { token: blobToken("private") });
-      assertOwnedBlobPath(meta, { userId: session.user.id, kind: "delivery" });
-      assertDeliveryFile(u.name, meta.contentType ?? "", meta.size);
-      verified.push({
-        pathname: meta.pathname,
-        url: meta.url ?? u.url,
-        name: u.name,
-        mime: meta.contentType ?? "application/octet-stream",
-        size: meta.size,
-      });
-    }
+    for (const u of uploads) verified.push(await verifyUpload(session.user.id, "delivery", u));
   }
 
   let completed = false;
@@ -932,7 +911,7 @@ export async function contributionActionServer(input: unknown) {
           .insert(assets)
           .values({
             ownerUserId: session.user.id,
-            blobUrl: file.url,
+            blobUrl: file.pathname,
             pathname: file.pathname,
             mime: file.mime,
             size: file.size,

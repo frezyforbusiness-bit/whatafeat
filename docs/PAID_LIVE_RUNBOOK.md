@@ -9,13 +9,13 @@ Turn on real money only after [STRIPE_TEST_MATRIX.md](./STRIPE_TEST_MATRIX.md) i
 - [ ] Live webhook endpoint on Production URL (`/api/stripe/webhook`) with the same event set as test
 - [ ] Counsel reviewed `/privacy` and `/terms` placeholders
 - [ ] `npm run db:migrate` applied through `0004_chargeback_status`
-- [ ] `CRON_SECRET` set; Vercel cron hitting `/api/stripe/reconcile` daily
+- [ ] `CRON_SECRET` set; a daily Railway cron service calling `/api/stripe/reconcile` with `Authorization: Bearer $CRON_SECRET` (not set up yet)
 - [ ] Sentry DSN receiving events from staging
 - [ ] Rollback plan understood: set `PAYMENTS_ENABLED=0` — Trade keeps working
 
 ## Cutover
 
-1. In Vercel Production, set:
+1. In the Railway service, set:
    - `STRIPE_SECRET_KEY=sk_live_…`
    - `STRIPE_WEBHOOK_SECRET=whsec_…` (live endpoint signing secret)
    - `PAYMENTS_ENABLED=1`

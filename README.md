@@ -1,13 +1,13 @@
 # Whatafeat — Find your next collaborator
 
-Demo mode (browser fixtures) + production mode (Neon, Auth.js, Vercel Blob, Stripe Connect escrow).
+Demo mode (browser fixtures) + production mode (Postgres, Auth.js, S3-compatible storage, Stripe Connect escrow).
 
 ## Modes
 
 | Mode | Flag | Behavior |
 |---|---|---|
-| Demo (default) | `NEXT_PUBLIC_DEMO=1` | localStorage fixtures, demo accounts, Simulate payment |
-| Production | `NEXT_PUBLIC_DEMO=0` | Neon DB, Google sign-in, Blob uploads, Paid gated by Stripe |
+| Demo (local default) | `NEXT_PUBLIC_DEMO=1` | localStorage fixtures, demo accounts, Simulate payment |
+| Production (Docker default) | `NEXT_PUBLIC_DEMO=0` | Postgres, Google sign-in, file uploads, Paid gated by Stripe |
 
 Paid collaborations accept into `Awaiting payment` and stay there until Stripe is
 configured: they need `PAYMENTS_ENABLED=1` **and** both `STRIPE_SECRET_KEY` and
@@ -15,22 +15,17 @@ configured: they need `PAYMENTS_ENABLED=1` **and** both `STRIPE_SECRET_KEY` and
 
 ## Production go-live
 
-Automate what you can after Neon / Google / Blob exist:
+Production runs on Railway from the `Dockerfile`: the app, a Postgres database and
+a storage bucket in one project. Every start checks the settings and applies
+pending migrations (`scripts/start.mjs`).
 
-```sh
-npm run go-live -- prepare   # .env.local + AUTH_SECRET / CRON_SECRET
-# paste DATABASE_URL, AUTH_GOOGLE_*, BLOB_READ_WRITE_TOKEN into .env.local
-export VERCEL_TOKEN=…        # or: npx vercel login
-npm run go-live              # migrate + sync Vercel env + prod deploy when ready
-```
+Checklists:
 
-Manual checklists (do not skip migrations):
-
-1. [docs/GO_LIVE.md](docs/GO_LIVE.md) — Trade soft launch (Neon, Auth, Blob, smoke)
+1. [docs/GO_LIVE.md](docs/GO_LIVE.md) — Railway setup, Google sign-in, first test
 2. [docs/STRIPE_TEST_MATRIX.md](docs/STRIPE_TEST_MATRIX.md) — Stripe test-mode certification
 3. [docs/PAID_LIVE_RUNBOOK.md](docs/PAID_LIVE_RUNBOOK.md) — turn on live Paid
 
-**Production schema changes:** `npm run db:migrate` only. Do **not** run `db:push` against Neon production.
+**Production schema changes:** `npm run db:migrate` only. Do **not** run `db:push` against production.
 
 ## Payments (Stripe Connect, escrow)
 
@@ -49,10 +44,9 @@ holds funds until the work is approved:
 5. A cancellation agreed before release refunds the payer. Late payments on a
    cancelled collab are recorded and refunded — never dropped.
 
-Webhook claims use a lease (`stripe_events.status`). Vercel cron hits
-`/api/stripe/reconcile` once a day (Authorization: `Bearer $CRON_SECRET`; the
-endpoint is closed without it). Each settled webhook also drains the queue. A
-shorter interval in `vercel.json` needs a Vercel plan that allows it.
+Webhook claims use a lease (`stripe_events.status`). A daily job must call
+`/api/stripe/reconcile` (Authorization: `Bearer $CRON_SECRET`; the
+endpoint is closed without it). Each settled webhook also drains the queue.
 
 Rules for paid work ([`lib/payment-rules.ts`](lib/payment-rules.ts)):
 
@@ -78,13 +72,12 @@ npm run dev                  # http://localhost:3000
 
 ## Production local setup
 
-1. Neon project → `DATABASE_URL`
+1. A Postgres database → `DATABASE_URL`
 2. Google OAuth (redirect `http://localhost:3000/api/auth/callback/google`)
-3. Vercel Blob: a public store → `BLOB_READ_WRITE_TOKEN`, a private one → `BLOB_PRIVATE_READ_WRITE_TOKEN`
-4. Fill `.env.local` (`NEXT_PUBLIC_DEMO=0`, auth, blob, app URL)
+3. An S3-compatible bucket → `BUCKET`, `ENDPOINT`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`
+4. Fill `.env.local` (`NEXT_PUBLIC_DEMO=0`, auth, bucket, app URL)
 5. `npm run db:migrate`   # through 0004_chargeback_status
-6. `node scripts/check-prod-env.mjs`
-7. `npm run dev` → Google sign-in → onboarding → upload profile demo → Trade flow
+6. `npm run dev` → Google sign-in → onboarding → upload profile demo → Trade flow
 
 Optional: Sentry (`SENTRY_DSN`), Upstash (`UPSTASH_REDIS_REST_*`), Stripe test keys.
 
@@ -98,13 +91,11 @@ Optional: Sentry (`SENTRY_DSN`), Upstash (`UPSTASH_REDIS_REST_*`), Stripe test k
 | `npm run typecheck` | TypeScript |
 | `npm run db:migrate` | Apply SQL migrations (use this in Production) |
 | `npm run db:generate` | Generate SQL from schema |
-| `npm run db:push` | Dev-only schema push — **never on Production Neon** |
+| `npm run db:push` | Dev-only schema push — **never on production** |
 
-## Deploy (Vercel)
+## Deploy (Railway)
 
-Import [frezyforbusiness-bit/whatafeat](https://github.com/frezyforbusiness-bit/whatafeat).
-Set Production env from [docs/GO_LIVE.md](docs/GO_LIVE.md). A Live Production deploy applies
-pending migrations itself (`scripts/vercel-build.mjs`) and fails if a setting is missing. Region: `fra1`. Cron reconcile is configured in `vercel.json`.
+See [docs/GO_LIVE.md](docs/GO_LIVE.md).
 
 ## Architecture (Prod)
 
@@ -112,8 +103,9 @@ pending migrations itself (`scripts/vercel-build.mjs`) and fails if a setting is
 - [`auth.ts`](auth.ts) — Auth.js Google + Drizzle adapter
 - [`server/actions.ts`](server/actions.ts) — mutations
 - [`server/payments.ts`](server/payments.ts) — Stripe Checkout, escrow, refunds
-- [`server/blob.ts`](server/blob.ts) — Vercel Blob uploads
-- [`app/api/assets/[id]`](app/api/assets/[id]/route.ts) — authorized private downloads
+- [`server/storage.ts`](server/storage.ts) — files in the private bucket
+- [`app/api/upload`](app/api/upload/route.ts) — uploads in parts
+- [`app/api/assets/[id]`](app/api/assets/[id]/route.ts) — checks access, then redirects to an expiring link
 - [`app/api/stripe/webhook`](app/api/stripe/webhook/route.ts) — payment activation
 - [`app/api/stripe/reconcile`](app/api/stripe/reconcile/route.ts) — settlement retries
 - [`features/app.tsx`](features/app.tsx) — UI (demo + prod)

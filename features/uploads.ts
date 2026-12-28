@@ -1,33 +1,57 @@
 'use client';
-import { upload } from '@vercel/blob/client';
+import { assertUpload, PART_BYTES, type UploadKind } from '@/lib/upload-rules';
 
-export type UploadedFile = { pathname: string; url: string; name: string };
+export type UploadedFile = { pathname: string; name: string };
 
-const safeName = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '_');
+class Refused extends Error {}
 
-type UploadKind = 'demo' | 'delivery' | 'artwork';
-
-/**
- * Sends a file straight to Vercel Blob using a short-lived token from
- * /api/blob/upload. Server Actions cap request bodies at 1 MB, so audio and
- * ZIP deliveries cannot travel through them.
- *
- * The destination prefix is re-checked server-side against the signed-in user.
- */
-async function put(kind: UploadKind, userId: string, file: File): Promise<UploadedFile> {
-  const prefix = kind === 'demo' ? 'demos' : kind === 'artwork' ? 'artwork' : 'deliveries';
-  const blob = await upload(`${prefix}/${userId}/${safeName(file.name)}`, file, {
-    access: kind === 'delivery' ? 'private' : 'public',
-    handleUploadUrl: '/api/blob/upload',
-    clientPayload: JSON.stringify({ kind }),
-    multipart: file.size > 8 * 1024 * 1024,
-  });
-  return { pathname: blob.pathname, url: blob.url, name: file.name };
+/** Retries a dropped connection or a server hiccup, never a refusal. */
+async function call<T>(url: string, init: RequestInit): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+      if (res.ok) return data;
+      const message = data.error ?? 'Upload failed. Try again.';
+      if (res.status < 500) throw new Refused(message);
+      throw new Error(message);
+    } catch (error) {
+      if (error instanceof Refused) throw error;
+      if (attempt === 4) throw error instanceof TypeError ? new Error('Connection lost. Try again.') : error;
+      await new Promise((done) => setTimeout(done, attempt * 1000));
+    }
+  }
 }
 
-export const uploadDemo = (userId: string, file: File) => put('demo', userId, file);
+async function put(kind: UploadKind, file: File): Promise<UploadedFile> {
+  assertUpload(kind, file);
+  const { pathname, uploadId } = await call<{ pathname: string; uploadId: string }>('/api/upload', {
+    method: 'POST',
+    body: JSON.stringify({ kind, name: file.name, type: file.type, size: file.size }),
+  });
+  const url = `/api/upload?${new URLSearchParams({ kind, pathname, uploadId })}`;
+  try {
+    const etags: string[] = [];
+    for (let start = 0; start < file.size; start += PART_BYTES) {
+      const body = file.slice(start, start + PART_BYTES);
+      const { etag } = await call<{ etag: string }>(`${url}&part=${etags.length + 1}`, { method: 'PUT', body });
+      etags.push(etag);
+    }
+    await call(url, { method: 'PATCH', body: JSON.stringify({ etags }) });
+  } catch (error) {
+    void fetch(url, { method: 'DELETE' }).catch(() => {});
+    throw error;
+  }
+  return { pathname, name: file.name };
+}
 
-export const uploadAvatar = (userId: string, file: File) => put('artwork', userId, file);
+export const uploadDemo = (file: File) => put('demo', file);
 
-export const uploadDeliveries = (userId: string, files: File[]) =>
-  Promise.all(files.map((f) => put('delivery', userId, f)));
+export const uploadAvatar = (file: File) => put('artwork', file);
+
+/** One at a time: phones on mobile data do better that way. */
+export async function uploadDeliveries(files: File[]) {
+  const done: UploadedFile[] = [];
+  for (const file of files) done.push(await put('delivery', file));
+  return done;
+}

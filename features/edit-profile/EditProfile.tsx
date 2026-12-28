@@ -72,7 +72,7 @@ export function EditProfile({ me, demo, userId, onDemoSave, accountPanel }: Prop
         return;
       }
       if (!userId) throw new Error("Sign in again to upload.");
-      const up = await uploadAvatar(userId, file);
+      const up = await uploadAvatar(file);
       const res = await recordProfileAvatar(up);
       patch({ avatarUrl: res.url });
       toast.success("photo set");

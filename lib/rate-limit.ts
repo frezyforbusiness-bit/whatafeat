@@ -6,7 +6,7 @@ type Bucket = "auth" | "message" | "proposal" | "upload" | "report";
 
 /**
  * Upstash sliding-window limits. No-ops when Redis env is unset.
- * Applied from Node server actions and `/api/blob/upload` (not Edge middleware —
+ * Applied from Node server actions and `/api/upload` (not Edge middleware —
  * the Redis SDK is Node-oriented).
  *
  * `auth` bucket is reserved for future Auth.js hooks; sign-in abuse is also

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { profileAboutSchema, profileMusicSchema, saveProfileDraftSchema, parseOrThrow } from "../server/validation.ts";
-import { uploadNeedsOnboarding } from "../lib/blob-ownership.ts";
+import { assertUpload, maxParts, uploadNeedsOnboarding, uploadPath } from "../lib/upload-rules.ts";
 import { PROFILE_GENRES } from "../lib/profile-constants.ts";
 import { ALL_GENRES, GENRE_FILTERS, listedGenre, matchesGenre } from "../lib/genres.ts";
-import { blobToken } from "../lib/blob-store.ts";
+import { storageConfig } from "../lib/storage-config.ts";
 import { featSteps, nextStep } from "../lib/next-step.ts";
 import { hashSeed, initials } from "../lib/artwork-seed.ts";
 import { GENERIC_ERROR, UserError, toActionResult, unwrapAction } from "../lib/user-error.ts";
@@ -75,10 +75,23 @@ console.log("PASS Generated covers are stable per name");
 console.log("PASS Every feat state tells each artist whose turn it is");
 
 {
-  const env = { BLOB_READ_WRITE_TOKEN: "pub", BLOB_PRIVATE_READ_WRITE_TOKEN: "priv" };
-  assert.equal(blobToken("public", env), "pub");
-  assert.equal(blobToken("private", env), "priv");
-  // A private file must never fall back to the public store.
-  assert.throws(() => blobToken("private", { BLOB_READ_WRITE_TOKEN: "pub" }), /BLOB_PRIVATE_READ_WRITE_TOKEN/);
+  const wav = { name: "a.wav", type: "audio/wav", size: 10 };
+  assertUpload("demo", wav);
+  assertUpload("delivery", { name: "stems.ZIP", type: "", size: 10 });
+  assert.throws(() => assertUpload("demo", { ...wav, size: 101 * 1024 * 1024 }), /100 MB/);
+  assert.throws(() => assertUpload("demo", { ...wav, size: NaN }), /empty/);
+  assert.throws(() => assertUpload("artwork", wav), /JPEG/);
+  assert.throws(() => assertUpload("delivery", { name: "x.exe", type: "application/x-msdownload", size: 10 }), /ZIP/);
+  assert.equal(uploadPath("demo", "u1", "../../e vil.mp3", "id"), "demos/u1/id-.._.._e_vil.mp3");
+  assert.equal(maxParts("delivery"), 63);
 }
-console.log("PASS Delivered files and public files use separate Blob stores");
+console.log("PASS Uploads are checked and stay in the owner's folder");
+
+{
+  const keys = { ACCESS_KEY_ID: "a", SECRET_ACCESS_KEY: "s" };
+  assert.equal(storageConfig({ ...keys, BUCKET: "b", ENDPOINT: "https://s" }).bucket, "b");
+  const aws = { AWS_ACCESS_KEY_ID: "a", AWS_SECRET_ACCESS_KEY: "s", AWS_S3_BUCKET_NAME: "b", AWS_ENDPOINT_URL: "https://s" };
+  assert.deepEqual(storageConfig(aws), storageConfig({ ...keys, BUCKET: "b", ENDPOINT: "https://s" }));
+  assert.equal(storageConfig({ BUCKET: "b" }), null);
+}
+console.log("PASS Bucket settings are read from both Railway naming styles");

@@ -4,7 +4,7 @@ import {
   decideIncomingPayment,
   webhookClaimOutcome,
 } from "../lib/payment-decisions.ts";
-import { assertOwnedBlobPath } from "../lib/blob-ownership.ts";
+import { assertOwnedPath } from "../lib/upload-rules.ts";
 import { paymentsEnabled } from "../lib/flags.ts";
 
 // --- Payments gate (real helpers, not a local stub) ---------------------
@@ -30,37 +30,41 @@ delete process.env.PAYMENTS_ENABLED;
 
 console.log("PASS Payments gate uses shared assertPaymentsReady + flags");
 
-// --- Blob ownership (#1) ------------------------------------------------
+// --- Upload ownership (#1) ------------------------------------------------
 
 assert.doesNotThrow(() =>
-  assertOwnedBlobPath(
-    { pathname: "demos/user-A/track.wav" },
+  assertOwnedPath(
+    "demos/user-A/track.wav",
     { userId: "user-A", kind: "demo" },
   ),
 );
 assert.throws(
   () =>
-    assertOwnedBlobPath(
-      { pathname: "demos/OTHER-USER/private-name.wav" },
+    assertOwnedPath(
+      "demos/OTHER-USER/private-name.wav",
       { userId: "user-A", kind: "demo" },
     ),
   /Invalid upload/,
 );
 assert.throws(
   () =>
-    assertOwnedBlobPath(
-      { pathname: "deliveries/user-A/file.zip" },
+    assertOwnedPath(
+      "deliveries/user-A/file.zip",
       { userId: "user-A", kind: "demo" },
     ),
   /Invalid upload/,
 );
 assert.doesNotThrow(() =>
-  assertOwnedBlobPath(
-    { pathname: "deliveries/user-A/file.zip" },
+  assertOwnedPath(
+    "deliveries/user-A/file.zip",
     { userId: "user-A", kind: "delivery" },
   ),
 );
-console.log("PASS Blob ownership rejects foreign pathnames");
+assert.throws(
+  () => assertOwnedPath("demos/user-A/../user-B/x.wav", { userId: "user-A", kind: "demo" }),
+  /Invalid upload/,
+);
+console.log("PASS Upload ownership rejects foreign pathnames");
 
 // --- Late payment on cancelled collab (#2) ------------------------------
 

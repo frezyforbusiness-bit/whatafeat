@@ -232,7 +232,6 @@ export const reviewSchema = z.object({
 
 export const uploadedFileSchema = z.object({
   pathname: z.string().min(1).max(600),
-  url: z.string().url(),
   name: required(300, "Missing file name."),
 });
 

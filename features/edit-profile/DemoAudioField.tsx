@@ -25,7 +25,7 @@ export function DemoAudioField({ demo, userId, hasDemo, onDemoFlag }: Props) {
         return;
       }
       if (!userId) throw new Error("Sign in again to upload.");
-      const up = await uploadDemo(userId, file);
+      const up = await uploadDemo(file);
       await recordProfileDemo(up);
       onDemoFlag?.(true);
       toast.success("demo uploaded");
