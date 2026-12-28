@@ -6,6 +6,7 @@ import { z } from "zod";
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { head } from "@vercel/blob";
+import { blobToken } from "@/lib/blob-store";
 import { getDb } from "@/db";
 import {
   applications,
@@ -312,7 +313,7 @@ export async function checkSlugAvailable(slugInput: unknown) {
 
 export async function recordProfileAvatar(input: { pathname: string; url: string; name: string }) {
   const { session, profile } = await requireArtist();
-  const meta = await head(input.url);
+  const meta = await head(input.url, { token: blobToken("public") });
   assertOwnedBlobPath(meta, { userId: session.user.id, kind: "artwork" });
   if ((meta.size ?? 0) > 10 * 1024 * 1024) throw new UserError("Artwork must be 10 MB or smaller.");
   const mime = meta.contentType ?? "";
@@ -348,7 +349,7 @@ export async function recordProfileAvatar(input: { pathname: string; url: string
 export async function recordProfileDemo(input: { pathname: string; url: string; name: string }) {
   // Allow during onboarding (wizard music step) before finalizeOnboarding.
   const { session, profile } = await requireArtist();
-  const meta = await head(input.url);
+  const meta = await head(input.url, { token: blobToken("public") });
   assertOwnedBlobPath(meta, { userId: session.user.id, kind: "demo" });
   assertDemoFile(meta.contentType ?? "", meta.size);
 
@@ -862,7 +863,7 @@ export async function contributionActionServer(input: unknown) {
     const uploads = data.uploads ?? [];
     if (!uploads.length) throw new UserError("Attach at least one audio or ZIP file.");
     for (const u of uploads) {
-      const meta = await head(u.url);
+      const meta = await head(u.url, { token: blobToken("private") });
       assertOwnedBlobPath(meta, { userId: session.user.id, kind: "delivery" });
       assertDeliveryFile(u.name, meta.contentType ?? "", meta.size);
       verified.push({

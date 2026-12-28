@@ -1,4 +1,5 @@
 import { UserError } from "@/lib/user-error";
+import { blobToken } from "@/lib/blob-store";
 import { put, del, get } from "@vercel/blob";
 import { getDb } from "@/db";
 import { assets } from "@/db/schema";
@@ -54,13 +55,6 @@ export async function uploadDeliveryFile(userId: string, file: File) {
   return saveAsset(userId, file, "private", `deliveries/${userId}`);
 }
 
-function token() {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    throw new Error("BLOB_READ_WRITE_TOKEN is not configured.");
-  }
-  return process.env.BLOB_READ_WRITE_TOKEN;
-}
-
 async function saveAsset(
   userId: string,
   file: File,
@@ -70,7 +64,7 @@ async function saveAsset(
   const pathname = `${prefix}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const blob = await put(pathname, file, {
     access: visibility,
-    token: token(),
+    token: blobToken(visibility),
     addRandomSuffix: true,
   });
   return recordAsset({
@@ -116,13 +110,13 @@ export async function recordAsset(input: {
  * way the content can be read.
  */
 export async function readPrivateAsset(pathname: string) {
-  return get(pathname, { access: "private", token: token() });
+  return get(pathname, { access: "private", token: blobToken("private") });
 }
 
 export async function deleteAsset(assetId: string, userId: string) {
   const db = getDb();
   const [row] = await db.select().from(assets).where(eq(assets.id, assetId)).limit(1);
   if (!row || row.ownerUserId !== userId) throw new UserError("Asset not found.");
-  await del(row.blobUrl, { token: token() });
+  await del(row.blobUrl, { token: blobToken(row.visibility) });
   await db.delete(assets).where(eq(assets.id, assetId));
 }
