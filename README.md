@@ -80,7 +80,7 @@ npm run dev                  # http://localhost:3000
 
 1. Neon project → `DATABASE_URL`
 2. Google OAuth (redirect `http://localhost:3000/api/auth/callback/google`)
-3. Vercel Blob → `BLOB_READ_WRITE_TOKEN`
+3. Vercel Blob: a public store → `BLOB_READ_WRITE_TOKEN`, a private one → `BLOB_PRIVATE_READ_WRITE_TOKEN`
 4. Fill `.env.local` (`NEXT_PUBLIC_DEMO=0`, auth, blob, app URL)
 5. `npm run db:migrate`   # through 0004_chargeback_status
 6. `node scripts/check-prod-env.mjs`
@@ -103,8 +103,8 @@ Optional: Sentry (`SENTRY_DSN`), Upstash (`UPSTASH_REDIS_REST_*`), Stripe test k
 ## Deploy (Vercel)
 
 Import [frezyforbusiness-bit/whatafeat](https://github.com/frezyforbusiness-bit/whatafeat).
-Set Production env from [docs/GO_LIVE.md](docs/GO_LIVE.md). Migrate Neon **before**
-the first Live deploy. Region: `fra1`. Cron reconcile is configured in `vercel.json`.
+Set Production env from [docs/GO_LIVE.md](docs/GO_LIVE.md). A Live Production deploy applies
+pending migrations itself (`scripts/vercel-build.mjs`) and fails if a setting is missing. Region: `fra1`. Cron reconcile is configured in `vercel.json`.
 
 ## Architecture (Prod)
 

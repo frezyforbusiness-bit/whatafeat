@@ -10,6 +10,7 @@ import {
   DELIVERY_MAX_BYTES,
   DEMO_MAX_BYTES,
 } from "@/server/blob";
+import { blobToken } from "@/lib/blob-store";
 import { uploadNeedsOnboarding } from "@/lib/blob-ownership";
 import { assertRateLimit, clientIp } from "@/lib/rate-limit";
 
@@ -38,10 +39,13 @@ export async function POST(request: Request) {
   const body = (await request.json()) as HandleUploadBody;
 
   try {
+    if (body.type !== "blob.generate-client-token") throw new Error("Unsupported upload event.");
+    const kind = parseKind(body.payload.clientPayload);
     const result = await handleUpload({
+      token: blobToken(kind === "delivery" ? "private" : "public"),
       body,
       request,
-      onBeforeGenerateToken: async (pathname, clientPayload) => {
+      onBeforeGenerateToken: async (pathname) => {
         const session = await auth();
         if (!session?.user?.id) throw new Error("Sign in to upload.");
 
@@ -53,7 +57,6 @@ export async function POST(request: Request) {
           .limit(1);
         if (!profile) throw new Error("Artist profile missing.");
 
-        const kind = parseKind(clientPayload);
         if (uploadNeedsOnboarding(kind) && !profile.onboardingComplete) {
           throw new Error("Complete your profile first.");
         }
@@ -84,12 +87,9 @@ export async function POST(request: Request) {
                 ? ARTWORK_MAX_BYTES
                 : DELIVERY_MAX_BYTES,
           addRandomSuffix: true,
-          tokenPayload: JSON.stringify({ userId: session.user.id, kind }),
         };
       },
-      onUploadCompleted: async () => {
-        // Asset rows are written by the server action that follows the upload.
-      },
+      // No onUploadCompleted: the server action that follows writes the asset row.
     });
 
     return NextResponse.json(result);

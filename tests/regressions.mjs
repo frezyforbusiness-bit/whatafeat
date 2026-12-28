@@ -3,6 +3,7 @@ import { profileAboutSchema, profileMusicSchema, saveProfileDraftSchema, parseOr
 import { uploadNeedsOnboarding } from "../lib/blob-ownership.ts";
 import { PROFILE_GENRES } from "../lib/profile-constants.ts";
 import { ALL_GENRES, GENRE_FILTERS, listedGenre, matchesGenre } from "../lib/genres.ts";
+import { blobToken } from "../lib/blob-store.ts";
 import { featSteps, nextStep } from "../lib/next-step.ts";
 import { hashSeed, initials } from "../lib/artwork-seed.ts";
 import { GENERIC_ERROR, UserError, toActionResult, unwrapAction } from "../lib/user-error.ts";
@@ -72,3 +73,12 @@ console.log("PASS Generated covers are stable per name");
   assert.equal(featSteps(feat({ agreement: { mode: "Trade" } })).length, 3);
 }
 console.log("PASS Every feat state tells each artist whose turn it is");
+
+{
+  const env = { BLOB_READ_WRITE_TOKEN: "pub", BLOB_PRIVATE_READ_WRITE_TOKEN: "priv" };
+  assert.equal(blobToken("public", env), "pub");
+  assert.equal(blobToken("private", env), "priv");
+  // A private file must never fall back to the public store.
+  assert.throws(() => blobToken("private", { BLOB_READ_WRITE_TOKEN: "pub" }), /BLOB_PRIVATE_READ_WRITE_TOKEN/);
+}
+console.log("PASS Delivered files and public files use separate Blob stores");

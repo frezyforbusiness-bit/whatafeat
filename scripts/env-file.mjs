@@ -62,6 +62,7 @@ export function upsertEnvLocal(updates) {
     "AUTH_GOOGLE_SECRET",
     "AUTH_URL",
     "BLOB_READ_WRITE_TOKEN",
+    "BLOB_PRIVATE_READ_WRITE_TOKEN",
     "CRON_SECRET",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",

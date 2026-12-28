@@ -36,6 +36,7 @@ const TRADE_KEYS = [
   "AUTH_GOOGLE_ID",
   "AUTH_GOOGLE_SECRET",
   "BLOB_READ_WRITE_TOKEN",
+  "BLOB_PRIVATE_READ_WRITE_TOKEN",
 ];
 
 const OPTIONAL_SOFT = ["CRON_SECRET", "AUTH_URL"];
@@ -122,7 +123,7 @@ function statusReport() {
   log("\nManual once (cannot fully automate):");
   log("  1) Neon project → DATABASE_URL (pooled ?sslmode=require)");
   log("  2) Google OAuth → AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET + redirect URIs");
-  log("  3) Vercel Blob → BLOB_READ_WRITE_TOKEN");
+  log("  3) Two Vercel Blob stores: public → BLOB_READ_WRITE_TOKEN, private → BLOB_PRIVATE_READ_WRITE_TOKEN");
   log("  4) Paste into .env.local then: npm run go-live");
   log("\nDocs: docs/GO_LIVE.md");
 }
@@ -147,7 +148,7 @@ function prepare() {
   }
   // Keep placeholders so the file is a clear checklist
   const file = parseEnvFile(envLocalPath);
-  for (const key of ["DATABASE_URL", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "BLOB_READ_WRITE_TOKEN"]) {
+  for (const key of ["DATABASE_URL", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "BLOB_READ_WRITE_TOKEN", "BLOB_PRIVATE_READ_WRITE_TOKEN"]) {
     if (!(key in file) && !filled(key)) updates[key] = "";
   }
   upsertEnvLocal(updates);
@@ -155,7 +156,7 @@ function prepare() {
   log(`  AUTH_SECRET: ${mask(updates.AUTH_SECRET || process.env.AUTH_SECRET)}`);
   log(`  CRON_SECRET: ${mask(updates.CRON_SECRET || process.env.CRON_SECRET)}`);
   log(`  NEXT_PUBLIC_DEMO=0`);
-  log("\nFill DATABASE_URL, AUTH_GOOGLE_*, BLOB_READ_WRITE_TOKEN, then re-run:");
+  log("\nFill DATABASE_URL, AUTH_GOOGLE_*, both BLOB tokens, then re-run:");
   log("  npm run go-live");
 }
 

@@ -23,6 +23,7 @@ const required = [
   "AUTH_GOOGLE_ID",
   "AUTH_GOOGLE_SECRET",
   "BLOB_READ_WRITE_TOKEN",
+  "BLOB_PRIVATE_READ_WRITE_TOKEN",
 ];
 
 const missing = required.filter((k) => !process.env[k]?.trim());
